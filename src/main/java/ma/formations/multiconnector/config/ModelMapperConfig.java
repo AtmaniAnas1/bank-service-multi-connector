@@ -2,6 +2,7 @@ package ma.formations.multiconnector.config;
 
 import lombok.AllArgsConstructor;
 import ma.formations.multiconnector.common.CommonTools;
+import ma.formations.multiconnector.enums.AccountStatus;
 import ma.formations.multiconnector.service.exception.BusinessException;
 import org.modelmapper.AbstractConverter;
 import org.modelmapper.Converter;
@@ -44,6 +45,14 @@ public class ModelMapperConfig {
         };
         modelMapper.addConverter(dateToStringConverter);
         modelMapper.addConverter(stringToDateConverter);
+        // gRPC : le champ accountStatus du builder Protobuf est de type Object.
+        // Sans cette conversion, l'enum y est copiee telle quelle et la serialisation echoue.
+        modelMapper.addConverter(new AbstractConverter<AccountStatus, Object>() {
+            @Override
+            protected Object convert(AccountStatus status) {
+                return status == null ? null : status.name();
+            }
+        });
 
         return modelMapper;
     }

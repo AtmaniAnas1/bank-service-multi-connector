@@ -56,7 +56,12 @@ public class BankGrpcController extends BankServiceGrpc.BankServiceImplBase {
 
     @Override
     public void createCustomer(Bank.CreateCustomerRequest request, StreamObserver<Bank.CreateCustomerResponse> responseObserver) {
-        AddCustomerResponse addCustomerResponse = customerService.createCustomer(modelMapper.map(request, AddCustomerRequest.class));
+        AddCustomerResponse addCustomerResponse = customerService.createCustomer(AddCustomerRequest.builder().
+                username(request.getUsername()).
+                identityRef(request.getIdentityRef()).
+                firstname(request.getFirstname()).
+                lastname(request.getLastname()).
+                build());
         Bank.CreateCustomerResponse response = Bank.CreateCustomerResponse.newBuilder().
                 setMessage(addCustomerResponse.getMessage()).
                 setCustomer(modelMapper.map(addCustomerResponse, Bank.CustomerDTO.Builder.class).build()).
@@ -69,7 +74,11 @@ public class BankGrpcController extends BankServiceGrpc.BankServiceImplBase {
     public void updateCustomer(Bank.UpdateCustomerRequest request, StreamObserver<Bank.UpdateCustomerResponse> responseObserver) {
 
         UpdateCustomerResponse updateCustomerResponse = customerService.updateCustomer(
-                request.getIdentityRef(), modelMapper.map(request.getUpdatedCustomer(), UpdateCustomerRequest.class));
+                request.getIdentityRef(), UpdateCustomerRequest.builder().
+                        username(request.getUpdatedCustomer().getUsername()).
+                        firstname(request.getUpdatedCustomer().getFirstname()).
+                        lastname(request.getUpdatedCustomer().getLastname()).
+                        build());
         Bank.UpdateCustomerResponse response = Bank.UpdateCustomerResponse.newBuilder().
                 setMessage(updateCustomerResponse.getMessage()).
                 setCustomer(modelMapper.map(updateCustomerResponse, Bank.CustomerDTO.Builder.class).build()).
@@ -115,7 +124,11 @@ public class BankGrpcController extends BankServiceGrpc.BankServiceImplBase {
     @Override
     public void addBankAccount(Bank.AddBankAccountRequest request, StreamObserver<Bank.AddBankAccountResponse> responseObserver) {
         AddBankAccountResponse addBankAccountResponse = bankAccountService.saveBankAccount(
-                modelMapper.map(request, AddBankAccountRequest.class));
+                AddBankAccountRequest.builder().
+                        rib(request.getRib()).
+                        amount(request.getAmount()).
+                        customerIdentityRef(request.getCustomerIdentityRef()).
+                        build());
         Bank.AddBankAccountResponse response = Bank.AddBankAccountResponse.newBuilder().
                 setMessage(addBankAccountResponse.getMessage()).
                 setBankAccount(modelMapper.map(addBankAccountResponse, Bank.BankAccountDto.Builder.class).build()).
@@ -126,11 +139,16 @@ public class BankGrpcController extends BankServiceGrpc.BankServiceImplBase {
 
     @Override
     public void addWirerTransfer(Bank.AddWirerTransferRequest request, StreamObserver<Bank.AddWirerTransferResponse> responseObserver) {
-        AddWirerTransferResponse addWirerTransferResponse = transactionService.wiredTransfer(modelMapper.map(request, AddWirerTransferRequest.class));
+        AddWirerTransferResponse addWirerTransferResponse = transactionService.wiredTransfer(AddWirerTransferRequest.builder().
+                ribFrom(request.getRibFrom()).
+                ribTo(request.getRibTo()).
+                amount(request.getAmount()).
+                username(request.getUsername()).
+                build());
         Bank.AddWirerTransferResponse response = Bank.AddWirerTransferResponse.newBuilder().
                 setMessage(addWirerTransferResponse.getMessage()).
-                setTransactionFrom(modelMapper.map(addWirerTransferResponse.getTransactionFrom(), Bank.TransactionDto.Builder.class).build()).
-                setTransactionTo(modelMapper.map(addWirerTransferResponse.getTransactionTo(), Bank.TransactionDto.Builder.class).build()).
+                setTransactionFrom(toGrpc(addWirerTransferResponse.getTransactionFrom())).
+                setTransactionTo(toGrpc(addWirerTransferResponse.getTransactionTo())).
                 build();
         responseObserver.onNext(response);
         responseObserver.onCompleted();
@@ -138,14 +156,32 @@ public class BankGrpcController extends BankServiceGrpc.BankServiceImplBase {
 
     @Override
     public void getTransactions(Bank.GetTransactionsRequest request, StreamObserver<Bank.GetTransactionsResponse> responseObserver) {
-        List<TransactionDto> transactions = transactionService.getTransactions(modelMapper.map(request, GetTransactionListRequest.class));
+        List<TransactionDto> transactions = transactionService.getTransactions(GetTransactionListRequest.builder().
+                rib(request.getRib()).
+                dateFrom(request.getDateFrom()).
+                dateTo(request.getDateTo()).
+                build());
         Bank.GetTransactionsResponse response = Bank.GetTransactionsResponse.newBuilder().
                 addAllTransaction(transactions.stream().
-                        map(transactionDto -> modelMapper.map(transactionDto, Bank.TransactionDto.Builder.class).build()).
+                        map(this::toGrpc).
                         collect(Collectors.toList())).
                 build();
         responseObserver.onNext(response);
         responseObserver.onCompleted();
 
+    }
+
+    private Bank.TransactionDto toGrpc(TransactionDto dto) {
+        return Bank.TransactionDto.newBuilder().
+                setCreatedAt(dto.getCreatedAt()).
+                setTransactionType(dto.getTransactionType()).
+                setAmount(dto.getAmount()).
+                setBankAccount(modelMapper.map(dto.getBankAccount(), Bank.BankAccountDto.Builder.class).build()).
+                setUser(Bank.UserDto.newBuilder().
+                        setUsername(dto.getUser().getUsername()).
+                        setFirstname(dto.getUser().getFirstname()).
+                        setLastname(dto.getUser().getLastname()).
+                        build()).
+                build();
     }
 }
